@@ -155,6 +155,10 @@ func (m *Manager) Callback(ctx context.Context, id, owner, provider, raw string)
 			return errors.New("duplicate callback parameter")
 		}
 		switch k {
+		case "iss":
+			if provider != "codex" || v[0] != "https://auth.openai.com" {
+				return errors.New("unexpected callback issuer")
+			}
 		case "state", "code", "error", "error_description", "scope", "authuser", "prompt":
 		default:
 			return errors.New("unexpected callback parameter")
