@@ -53,6 +53,42 @@ func TestOAuth(t *testing.T) {
 		t.Fatal(status, e)
 	}
 }
+
+func TestCallbackIssuer(t *testing.T) {
+	const (
+		codex  = "http://localhost:1455/auth/callback?state=mock-state&code=x"
+		claude = "http://localhost:54545/callback?state=mock-state&code=x"
+		issuer = "&iss=https%3A%2F%2Fauth.openai.com"
+	)
+	for _, tc := range []struct {
+		name, provider, callback, wantErr string
+	}{
+		{"OpenAI issuer", "codex", codex + issuer, ""},
+		{"empty issuer", "codex", codex + "&iss=", "unexpected callback issuer"},
+		{"wrong issuer", "codex", codex + "&iss=https%3A%2F%2Fexample.org", "unexpected callback issuer"},
+		{"trailing slash", "codex", codex + issuer + "%2F", "unexpected callback issuer"},
+		{"duplicate issuer", "codex", codex + issuer + issuer, "duplicate callback parameter"},
+		{"other provider", "claude", claude + issuer, "unexpected callback issuer"},
+		{"unknown parameter", "codex", codex + issuer + "&extra=x", "unexpected callback parameter"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, _ := fixture(t)
+			ctx := context.Background()
+			f, err := m.Start(ctx, tc.provider, "owner")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var gotErr string
+			if err := m.Callback(ctx, f.ID, "owner", tc.provider, tc.callback); err != nil {
+				gotErr = err.Error()
+			}
+			if gotErr != tc.wantErr {
+				t.Fatalf("Callback error = %q, want %q", gotErr, tc.wantErr)
+			}
+		})
+	}
+}
+
 func TestFailureAndExpiry(t *testing.T) {
 	m, up := fixture(t)
 	ctx := context.Background()
